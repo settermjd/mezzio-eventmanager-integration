@@ -64,7 +64,7 @@ class ListenerConfigurationDelegatorTest extends TestCase
 
         $this->container
             ->set('config', [
-                'lesteners' => [],
+                'listeners' => [],
             ]);
 
         $eventManager = $delegator($this->container, EventManager::class, fn() => $this->createEventManager());

@@ -12,10 +12,7 @@ use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 
-use function array_key_exists;
-use function gettype;
-use function is_callable;
-use function is_object;
+use function get_debug_type;
 use function sprintf;
 
 class ListenerConfigurationDelegator
@@ -39,7 +36,7 @@ class ListenerConfigurationDelegator
             throw new ServiceNotFoundException(sprintf(
                 'Delegator factory %s cannot operate on a %s; please map it only to the %s service',
                 self::class,
-                is_object($eventManager) ? $eventManager::class . ' instance' : gettype($eventManager),
+                get_debug_type($eventManager) . ' instance',
                 EventManager::class
             ));
         }
@@ -48,27 +45,21 @@ class ListenerConfigurationDelegator
             return $eventManager;
         }
 
-        $config = (array) $container->get('config');
-        if (! array_key_exists('listeners', $config)) {
+        /** @var array<string,array<int,array{'listener': class-string, 'priority'?: int}>> $listeners */
+        $listeners = $container->get('config')['listeners'] ?? [];
+        if ($listeners === []) {
             return $eventManager;
         }
 
-        /** @var array<string,array<int,array{'listener': class-string, 'priority'?: int}>> $listeners */
-        $listeners = (array) $config['listeners'];
-        if ($listeners !== []) {
-            foreach ($listeners as $eventName => $eventListeners) {
-                $iterator = new ValidListenerFilterIterator(new ArrayIterator($eventListeners), $container);
-                foreach ($iterator as $eventListener) {
-                    $listener = $container->get($eventListener['listener']);
-                    if (! is_callable($listener)) {
-                        continue;
-                    }
-                    $eventManager->attach(
-                        eventName: $eventName,
-                        listener: $listener,
-                        priority: $eventListener['priority'] ?? self::DEFAULT_PRIORITY,
-                    );
-                }
+        foreach ($listeners as $eventName => $eventListeners) {
+            $iterator = new ValidListenerFilterIterator(new ArrayIterator($eventListeners), $container);
+            foreach ($iterator as $eventListener) {
+                $listener = $container->get($eventListener['listener']);
+                $eventManager->attach(
+                    eventName: $eventName,
+                    listener: $listener,
+                    priority: $eventListener['priority'] ?? self::DEFAULT_PRIORITY,
+                );
             }
         }
 
